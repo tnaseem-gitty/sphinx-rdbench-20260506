@@ -1037,43 +1037,43 @@ class DocstringSignatureMixin:
     feature of reading the signature from the docstring.
     """
 
-    def _find_signature(self, encoding: str = None) -> Tuple[str, str]:
-        if encoding is not None:
-            warnings.warn("The 'encoding' argument to autodoc.%s._find_signature() is "
-                          "deprecated." % self.__class__.__name__,
-                          RemovedInSphinx40Warning, stacklevel=2)
-        docstrings = self.get_doc()
-        self._new_docstrings = docstrings[:]
-        result = None
-        for i, doclines in enumerate(docstrings):
-            # no lines in docstring, no match
-            if not doclines:
-                continue
-            # match first line of docstring against signature RE
-            match = py_ext_sig_re.match(doclines[0])
-            if not match:
-                continue
-            exmod, path, base, args, retann = match.groups()
-            # the base name must match ours
-            valid_names = [self.objpath[-1]]  # type: ignore
-            if isinstance(self, ClassDocumenter):
-                valid_names.append('__init__')
-                if hasattr(self.object, '__mro__'):
-                    valid_names.extend(cls.__name__ for cls in self.object.__mro__)
-            if base not in valid_names:
-                continue
-            # re-prepare docstring to ignore more leading indentation
-            tab_width = self.directive.state.document.settings.tab_width  # type: ignore
-            self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[1:]),
-                                                        tabsize=tab_width)
-            result = args, retann
-            # don't look any further
-            break
-        return result
+def _find_signature(self, encoding: str = None) -> List[Tuple[str, str]]:
+    if encoding is not None:
+        warnings.warn("The 'encoding' argument to autodoc.%s._find_signature() is "
+                      "deprecated." % self.__class__.__name__,
+                      RemovedInSphinx40Warning, stacklevel=2)
+    docstrings = self.get_doc()
+    self._new_docstrings = docstrings[:]
+    results = []
+    for i, doclines in enumerate(docstrings):
+        print(f"Docstring {i}: {doclines}")  # Debug print
+        # no lines in docstring, no match
+        if not doclines:
+            continue
+        # match first line of docstring against signature RE
+        match = py_ext_sig_re.match(doclines[0])
+        if not match:
+            continue
+        exmod, path, base, args, retann = match.groups()
+        print(f"Match found: {match.groups()}")  # Debug print
+        # the base name must match ours
+        valid_names = [self.objpath[-1]]  # type: ignore
+        if isinstance(self, ClassDocumenter):
+            valid_names.append('__init__')
+            if hasattr(self.object, '__mro__'):
+                valid_names.extend(cls.__name__ for cls in self.object.__mro__)
+        if base not in valid_names:
+            continue
+        # re-prepare docstring to ignore more leading indentation
+        tab_width = self.directive.state.document.settings.tab_width  # type: ignore
+        self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[1:]),
+                                                    tabsize=tab_width)
+        results.append((args, retann))
+    print(f"Results: {results}")  # Debug print
+    return results
 
     def get_doc(self, encoding: str = None, ignore: int = None) -> List[List[str]]:
-        if encoding is not None:
-            warnings.warn("The 'encoding' argument to autodoc.%s.get_doc() is deprecated."
+        if encoding is not None:            warnings.warn("The 'encoding' argument to autodoc.%s.get_doc() is deprecated."
                           % self.__class__.__name__,
                           RemovedInSphinx40Warning, stacklevel=2)
         lines = getattr(self, '_new_docstrings', None)
@@ -1083,18 +1083,17 @@ class DocstringSignatureMixin:
 
     def format_signature(self, **kwargs: Any) -> str:
         if self.args is None and self.env.config.autodoc_docstring_signature:  # type: ignore
-            # only act if a signature is not explicitly given already, and if
-            # the feature is enabled
-            result = self._find_signature()
-            if result is not None:
-                self.args, self.retann = result
-        return super().format_signature(**kwargs)  # type: ignore
-
-
+            if self.args is None and self.env.config.autodoc_docstring_signature:  # type: ignore
+                # only act if a signature is not explicitly given already, and if
+                # the feature is enabled
+                results = self._find_signature()
+                if results:
+                    self.args = ', '.join(args for args, _ in results)
+                    self.retann = ', '.join(retann for _, retann in results if retann)
+            return super().format_signature(**kwargs)  # type: ignore
 class DocstringStripSignatureMixin(DocstringSignatureMixin):
     """
-    Mixin for AttributeDocumenter to provide the
-    feature of stripping any function signature from the docstring.
+    Mixin for AttributeDocumenter to provide the    feature of stripping any function signature from the docstring.
     """
     def format_signature(self, **kwargs: Any) -> str:
         if self.args is None and self.env.config.autodoc_docstring_signature:  # type: ignore
