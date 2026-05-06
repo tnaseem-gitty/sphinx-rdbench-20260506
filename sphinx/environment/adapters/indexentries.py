@@ -39,6 +39,10 @@ class IndexEntries:
             # This will solve problems with unicode normalization later.
             # For instance the RFC role will add bytestrings at the moment
             word = str(word)
+            # Remove parentheses from property entries
+            # This fixes the issue of properties having unnecessary parentheses in the index
+            if word.endswith(" (property)"):
+                word = word[:-11]  # remove " (property)"
             entry = dic.get(word)
             if not entry:
                 dic[word] = entry = [[], {}, key]
@@ -51,7 +55,6 @@ class IndexEntries:
                     pass
                 else:
                     entry[0].append((main, uri))
-
         domain = cast(IndexDomain, self.env.get_domain('index'))
         for fn, entries in domain.entries.items():
             # new entry types must be listed in directives/other.py!
