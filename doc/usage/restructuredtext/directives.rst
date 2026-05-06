@@ -106,6 +106,17 @@ tables of contents.  The ``toctree`` directive is the central element.
          foo
          bar
 
+   .. warning::
+
+      Certain names are reserved for Sphinx's internal use and should not be used in the toctree:
+
+      * ``genindex``
+      * ``modindex``
+      * ``search``
+
+      These are used for the general index, the module index, and the search page, respectively.
+      Including these in your toctree will result in build warnings and they will not function as expected.
+
    Numbering then starts at the heading of ``foo``.  Sub-toctrees are
    automatically numbered (don't give the ``numbered`` flag to those).
 
