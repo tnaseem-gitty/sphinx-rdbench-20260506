@@ -1050,11 +1050,12 @@ class DocstringSignatureMixin:
             if not doclines:
                 continue
             # match first line of docstring against signature RE
+            print(f"Processing docline: {doclines[0]}")
             match = py_ext_sig_re.match(doclines[0])
+            print(f"Processing docline: {doclines[0]}")
             if not match:
                 continue
-            exmod, path, base, args, retann = match.groups()
-            # the base name must match ours
+            exmod, path, base, args, retann = match.groups()            # the base name must match ours
             valid_names = [self.objpath[-1]]  # type: ignore
             if isinstance(self, ClassDocumenter):
                 valid_names.append('__init__')
@@ -1066,15 +1067,14 @@ class DocstringSignatureMixin:
             tab_width = self.directive.state.document.settings.tab_width  # type: ignore
             self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[1:]),
                                                         tabsize=tab_width)
-            result = args, retann
-            # don't look any further
-            break
+            result = (args, retann) if retann else (args, "")
+            print(f"Matched args: {args}, retann: {retann}")
+            print(f"Returning result: {result}")
+        print(f"Final result: {result}")
         return result
-
     def get_doc(self, encoding: str = None, ignore: int = None) -> List[List[str]]:
         if encoding is not None:
-            warnings.warn("The 'encoding' argument to autodoc.%s.get_doc() is deprecated."
-                          % self.__class__.__name__,
+            warnings.warn("The 'encoding' argument to autodoc.%s.get_doc() is deprecated."                          % self.__class__.__name__,
                           RemovedInSphinx40Warning, stacklevel=2)
         lines = getattr(self, '_new_docstrings', None)
         if lines is not None:
