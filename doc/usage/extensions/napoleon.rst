@@ -87,6 +87,7 @@ reStructuredText.
 
 All standard reStructuredText formatting still works as expected.
 
+Napoleon now supports union types using the "|" syntax in both Google and NumPy style docstrings. For example, you can specify a parameter or return type as "str | int" to indicate that it can be either a string or an integer.
 
 .. _Sections:
 

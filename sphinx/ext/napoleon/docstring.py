@@ -950,51 +950,17 @@ def _tokenize_type_spec(spec: str) -> List[str]:
 
 
 def _token_type(token: str, location: str = None) -> str:
-    def is_numeric(token):
-        try:
-            # use complex to make sure every numeric value is detected as literal
-            complex(token)
-        except ValueError:
-            return False
-        else:
-            return True
-
-    if token.startswith(" ") or token.endswith(" "):
+    if token in (",", "or", "of", "to", "and"):
         type_ = "delimiter"
-    elif (
-            is_numeric(token) or
-            (token.startswith("{") and token.endswith("}")) or
-            (token.startswith('"') and token.endswith('"')) or
-            (token.startswith("'") and token.endswith("'"))
-    ):
+    elif token.startswith('"') and token.endswith('"'):
         type_ = "literal"
-    elif token.startswith("{"):
-        logger.warning(
-            __("invalid value set (missing closing brace): %s"),
-            token,
-            location=location,
-        )
+    elif token.startswith("'") and token.endswith("'"):
         type_ = "literal"
-    elif token.endswith("}"):
-        logger.warning(
-            __("invalid value set (missing opening brace): %s"),
-            token,
-            location=location,
-        )
+    elif _default_regex.match(token):
         type_ = "literal"
-    elif token.startswith("'") or token.startswith('"'):
-        logger.warning(
-            __("malformed string literal (missing closing quote): %s"),
-            token,
-            location=location,
-        )
+    elif token in _SINGLETONS:
         type_ = "literal"
-    elif token.endswith("'") or token.endswith('"'):
-        logger.warning(
-            __("malformed string literal (missing opening quote): %s"),
-            token,
-            location=location,
-        )
+    elif token == "...":
         type_ = "literal"
     elif token in ("optional", "default"):
         # default is not a official keyword (yet) but supported by the
@@ -1002,6 +968,8 @@ def _token_type(token: str, location: str = None) -> str:
         type_ = "control"
     elif _xref_regex.match(token):
         type_ = "reference"
+    elif token == "|":
+        type_ = "union"
     else:
         type_ = "obj"
 
@@ -1037,11 +1005,21 @@ def _convert_numpy_type_spec(_type: str, location: str = None, translations: dic
         "control": lambda x: "*%s*" % x,
         "delimiter": lambda x: x,
         "reference": lambda x: x,
+        "union": lambda x: " | ",
     }
 
-    converted = "".join(converters.get(type_)(token) for token, type_ in types)
+    converted = []
+    for token, type_ in types:
+        if type_ == "union":
+            if converted and converted[-1] != " ":
+                converted.append(" ")
+            converted.append(converters[type_](token))
+            if len(types) > types.index((token, type_)) + 1 and converted[-1] != " ":
+                converted.append(" ")
+        else:
+            converted.append(converters[type_](token))
 
-    return converted
+    return "".join(converted).strip()
 
 
 class NumpyDocstring(GoogleDocstring):
