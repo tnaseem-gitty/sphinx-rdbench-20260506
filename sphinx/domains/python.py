@@ -115,18 +115,20 @@ def _parse_annotation(annotation: str) -> List[Node]:
             return result
         elif isinstance(node, ast.Tuple):
             result = []
-            for elem in node.elts:
-                result.extend(unparse(elem))
-                result.append(addnodes.desc_sig_punctuation('', ', '))
-            result.pop()
+            if not node.elts:  # Check for empty tuple
+                result.append(addnodes.desc_sig_punctuation('', '()'))
+            else:
+                for elem in node.elts:
+                    result.extend(unparse(elem))
+                    result.append(addnodes.desc_sig_punctuation('', ', '))
+                if result:
+                    result.pop()
             return result
-        else:
-            raise SyntaxError  # unsupported syntax
-
+        elif isinstance(node, ast.Name) and node.id == 'tuple':
+            return [nodes.Text('Tuple')]
     try:
         tree = ast_parse(annotation)
-        result = unparse(tree)
-        for i, node in enumerate(result):
+        result = unparse(tree)        for i, node in enumerate(result):
             if isinstance(node, nodes.Text):
                 result[i] = make_xref(str(node))
         return result
