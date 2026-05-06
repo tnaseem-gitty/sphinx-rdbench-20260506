@@ -52,17 +52,19 @@ Configuration
 
 .. confval:: viewcode_enable_epub
 
-   If this is ``True``, viewcode extension is also enabled even if you use
-   epub builders. This extension generates pages outside toctree, but this
-   is not preferred as epub format.
+   If this is ``True``, the viewcode extension will generate pages for epub builders.
+   When set to ``False`` (the default), viewcode pages are not created for epub output.
 
-   Until 1.4.x, this extension is always enabled. If you want to generate
-   epub as same as 1.4.x, you should set ``True``, but epub format checker's
-   score becomes worse.
+   This extension generates pages outside the toctree, which is not preferred
+   in the epub format. Setting this to ``True`` may negatively affect epub format
+   checker scores.
 
    The default is ``False``.
 
    .. versionadded:: 1.5
+
+   .. versionchanged:: 4.0
+      Default value changed to ``False``.
 
    .. warning::
 

@@ -98,6 +98,7 @@ class Config:
         # general options
         'project': ('Python', 'env', []),
         'author': ('unknown', 'env', []),
+        'viewcode_enable_epub': (False, 'env', []),
         'project_copyright': ('', 'html', [str]),
         'copyright': (lambda c: c.project_copyright, 'html', [str]),
         'version': ('', 'env', []),
