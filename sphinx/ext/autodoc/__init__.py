@@ -773,7 +773,11 @@ class Documenter:
                     elif is_filtered_inherited_member(membername, obj):
                         keep = False
                     else:
-                        keep = membername in self.options.private_members
+                        # Check if this is a module-level variable
+                        if isinstance(self, ModuleDocumenter) and not inspect.isfunction(member) and not inspect.isclass(member):
+                            keep = True  # Always keep module-level variables with :meta public:
+                        else:
+                            keep = membername in self.options.private_members
                 else:
                     keep = False
             else:
