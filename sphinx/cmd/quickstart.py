@@ -223,13 +223,13 @@ def ask_user(d: Dict) -> None:
         print(__('sphinx-quickstart will not overwrite existing Sphinx projects.'))
         print()
         d['path'] = do_prompt(__('Please enter a new root path (or just Enter to exit)'),
-                              '', is_path)
+                              '', allow_empty)
         if not d['path']:
-            sys.exit(1)
+            print("Exiting as no new root path was provided.")
+            sys.exit(0)
 
     if 'sep' not in d:
-        print()
-        print(__('You have two options for placing the build directory for Sphinx output.\n'
+        print()        print(__('You have two options for placing the build directory for Sphinx output.\n'
                  'Either, you use a directory "_build" within the root path, or you separate\n'
                  '"source" and "build" directories within the root path.'))
         d['sep'] = do_prompt(__('Separate source and build directories (y/n)'), 'n', boolean)
