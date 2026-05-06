@@ -35,11 +35,12 @@ if False:
 generic_docroles = {
     'command': addnodes.literal_strong,
     'dfn': nodes.emphasis,
-    'kbd': nodes.literal,
+    'kbd': lambda name, rawtext, text, lineno, inliner, options={}, content=[]: [
+        nodes.literal(rawtext, '', *[nodes.literal('', part) for part in re.split(r'(?<!\\)[-+^]', text)], classes=['kbd'])
+    ],
     'mailheader': addnodes.literal_emphasis,
     'makevar': addnodes.literal_strong,
-    'manpage': addnodes.manpage,
-    'mimetype': addnodes.literal_emphasis,
+    'manpage': addnodes.manpage,    'mimetype': addnodes.literal_emphasis,
     'newsgroup': addnodes.literal_emphasis,
     'program': addnodes.literal_strong,  # XXX should be an x-ref
     'regexp': nodes.literal,
