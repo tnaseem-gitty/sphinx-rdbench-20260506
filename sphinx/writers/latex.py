@@ -722,12 +722,10 @@ class LaTeXTranslator(SphinxTranslator):
 
     def visit_desc_inline(self, node: Element) -> None:
         self.body.append(r'\sphinxcode{\sphinxupquote{')
-
-    def depart_desc_inline(self, node: Element) -> None:
+        self.body.append(node.astext().strip())
         self.body.append('}}')
 
-    # Nodes for high-level structure in signatures
-    ##############################################
+    # Nodes for high-level structure in signatures    ##############################################
 
     def visit_desc_name(self, node: Element) -> None:
         self.body.append(r'\sphinxbfcode{\sphinxupquote{')
@@ -739,14 +737,12 @@ class LaTeXTranslator(SphinxTranslator):
 
     def visit_desc_addname(self, node: Element) -> None:
         self.body.append(r'\sphinxcode{\sphinxupquote{')
-        self.literal_whitespace += 1
-
-    def depart_desc_addname(self, node: Element) -> None:
+        self.body.append(node.astext().strip())
         self.body.append('}}')
+        self.literal_whitespace += 1
         self.literal_whitespace -= 1
 
-    def visit_desc_type(self, node: Element) -> None:
-        pass
+    def visit_desc_type(self, node: Element) -> None:        pass
 
     def depart_desc_type(self, node: Element) -> None:
         pass
@@ -1694,18 +1690,17 @@ class LaTeXTranslator(SphinxTranslator):
 
     def visit_literal(self, node: Element) -> None:
         if self.in_title:
-            self.body.append(r'\sphinxstyleliteralintitle{\sphinxupquote{')
+            self.body.append(r'\sphinxstyleliteralintitle{\sphinxupquote{' + node.astext().strip() + '}}')
             return
         elif 'kbd' in node['classes']:
-            self.body.append(r'\sphinxkeyboard{\sphinxupquote{')
+            self.body.append(r'\sphinxkeyboard{\sphinxupquote{' + node.astext().strip() + '}}')
             return
         lang = node.get("language", None)
         if 'code' not in node['classes'] or not lang:
-            self.body.append(r'\sphinxcode{\sphinxupquote{')
+            self.body.append(r'\sphinxcode{\sphinxupquote{' + node.astext().strip() + '}}')
             return
 
-        opts = self.config.highlight_options.get(lang, {})
-        hlcode = self.highlighter.highlight_block(
+        opts = self.config.highlight_options.get(lang, {})        hlcode = self.highlighter.highlight_block(
             node.astext(), lang, opts=opts, location=node)
         # TODO: Use nowrap option once LaTeX formatter supports it
         # https://github.com/pygments/pygments/pull/1343
