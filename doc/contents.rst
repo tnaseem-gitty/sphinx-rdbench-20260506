@@ -10,13 +10,14 @@ Sphinx documentation contents
    tutorial/index
    development/index
    man/index
-
+   reproduce
    templating
+   latex
+   extdev/index
    latex
    extdev/index
 
    internals/index
-
    faq
    glossary
    changes
