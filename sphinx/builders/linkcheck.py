@@ -74,6 +74,32 @@ def check_anchor(response: requests.requests.Response, anchor: str) -> bool:
     parser.close()
     return parser.found
 
+def check_local_link(app, env, node, contnode):
+    target = node['refuri']
+    if target.startswith(('http:', 'https:', 'ftp:')):
+        return None  # Not a local link
+    
+    docname = env.docname
+    if target.startswith('#'):
+        # It's a link to an anchor in the same document
+        return env.get_doctree(docname).ids.get(target[1:]) is not None
+    else:
+        # It's a link to another document
+        if '#' in target:
+            filename, anchor = target.split('#', 1)
+        else:
+            filename, anchor = target, ''
+        
+        # Check if the target document exists
+        if not env.doc2path(filename, False):
+            return False
+        
+        # If there's an anchor, check if it exists in the target document
+        if anchor:
+            doctree = env.get_doctree(filename)
+            return doctree.ids.get(anchor) is not None
+        
+        return True
 
 class CheckExternalLinksBuilder(Builder):
     """
@@ -213,7 +239,11 @@ class CheckExternalLinksBuilder(Builder):
             if len(uri) == 0 or uri.startswith(('#', 'mailto:', 'ftp:')):
                 return 'unchecked', '', 0
             elif not uri.startswith(('http:', 'https:')):
-                return 'local', '', 0
+                # Check local links
+                if check_local_link(self.app, self.env, {'refuri': uri}, None):
+                    return 'working', '', 0
+                else:
+                    return 'broken', 'Local link not found', 0
             elif uri in self.good:
                 return 'working', 'old', 0
             elif uri in self.broken:
@@ -256,6 +286,10 @@ class CheckExternalLinksBuilder(Builder):
         if status == 'unchecked':
             self.write_linkstat(linkstat)
             return
+        if status == 'working' and not uri.startswith(('http:', 'https:')):
+            logger.info(darkgreen('ok        ') + uri)
+            self.write_linkstat(linkstat)
+            return
         if status == 'working' and info == 'old':
             self.write_linkstat(linkstat)
             return
@@ -275,12 +309,15 @@ class CheckExternalLinksBuilder(Builder):
             logger.info(darkgreen('ok        ') + uri + info)
             self.write_linkstat(linkstat)
         elif status == 'broken':
-            if self.app.quiet or self.app.warningiserror:
+            if not uri.startswith(('http:', 'https:')):
+                logger.info(red('broken    ') + uri + red(' - Local link not found'))
+                self.write_entry('broken', docname, filename, lineno, uri + ': Local link not found')
+            elif self.app.quiet or self.app.warningiserror:
                 logger.warning(__('broken link: %s (%s)'), uri, info,
                                location=(filename, lineno))
             else:
                 logger.info(red('broken    ') + uri + red(' - ' + info))
-            self.write_entry('broken', docname, filename, lineno, uri + ': ' + info)
+                self.write_entry('broken', docname, filename, lineno, uri + ': ' + info)
             self.write_linkstat(linkstat)
         elif status == 'redirected':
             try:
