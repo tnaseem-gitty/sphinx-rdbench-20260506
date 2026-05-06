@@ -213,11 +213,13 @@ class CheckExternalLinksBuilder(Builder):
             if len(uri) == 0 or uri.startswith(('#', 'mailto:', 'ftp:')):
                 return 'unchecked', '', 0
             elif not uri.startswith(('http:', 'https:')):
-                return 'local', '', 0
+                if path.exists(uri):
+                    return 'working', '', 0
+                else:
+                    return 'broken', 'Local file does not exist', 0
             elif uri in self.good:
                 return 'working', 'old', 0
-            elif uri in self.broken:
-                return 'broken', self.broken[uri], 0
+            elif uri in self.broken:                return 'broken', self.broken[uri], 0
             elif uri in self.redirected:
                 return 'redirected', self.redirected[uri][0], self.redirected[uri][1]
             for rex in self.to_ignore:
