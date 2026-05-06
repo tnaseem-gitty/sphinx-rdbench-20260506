@@ -16,6 +16,7 @@ Features added
 Bugs fixed
 ----------
 
+* #10510: builders: Remove duplicate locations in Message objects for gettext builder.
 * #9575: autodoc: The annotation of return value should not be shown when
   ``autodoc_typehints="description"``
 * #9648: autodoc: ``*args`` and ``**kwargs`` entries are duplicated when
