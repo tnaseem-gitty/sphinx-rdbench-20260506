@@ -18,11 +18,10 @@ from docutils.utils import Reporter, assemble_option_dict
 from sphinx.config import Config
 from sphinx.deprecation import RemovedInSphinx40Warning
 from sphinx.environment import BuildEnvironment
-from sphinx.ext.autodoc import Documenter, Options
+from sphinx.ext.autodoc import Documenter, Options, private_members_option
 from sphinx.util import logging
 from sphinx.util.docutils import SphinxDirective, switch_source_input
 from sphinx.util.nodes import nested_parse_with_titles
-
 if False:
     # For type annotation
     from typing import Type  # for python3.5.1
@@ -75,19 +74,18 @@ class DocumenterBridge:
         logger.warning(msg, location=(self.env.docname, self.lineno))
 
 
-def process_documenter_options(documenter: "Type[Documenter]", config: Config, options: Dict
-                               ) -> Options:
+def process_documenter_options(documenter: "Type[Documenter]", config: Config, options: Dict) -> Options:
     """Recognize options of Documenter from user input."""
     for name in AUTODOC_DEFAULT_OPTIONS:
-        if name not in documenter.option_spec:
-            continue
+        if name not in documenter.option_spec:            continue
         else:
             negated = options.pop('no-' + name, True) is None
             if name in config.autodoc_default_options and not negated:
                 options[name] = config.autodoc_default_options[name]
+            elif name == 'private-members' and isinstance(options.get(name), str):
+                options[name] = private_members_option(options[name])
 
     return Options(assemble_option_dict(options.items(), documenter.option_spec))
-
 
 def parse_generated_content(state: RSTState, content: StringList, documenter: Documenter
                             ) -> List[Node]:

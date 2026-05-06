@@ -84,11 +84,18 @@ def members_set_option(arg: Any) -> Union[object, Set[str]]:
     """Used to convert the :members: option to auto directives."""
     if arg is None:
         return ALL
-    return {x.strip() for x in arg.split(',') if x.strip()}
+
+def private_members_option(arg: Any) -> Union[object, List[str]]:
+    """Used to convert the :private-members: option to auto directives."""
+    if arg is None or arg is True:
+        return ALL
+    if isinstance(arg, list):
+        return arg
+    return [x.strip() for x in arg.split(',') if x.strip()]
 
 
-def inherited_members_option(arg: Any) -> Union[object, Set[str]]:
-    """Used to convert the :members: option to auto directives."""
+
+def inherited_members_option(arg: Any) -> Union[object, Set[str]]:    """Used to convert the :members: option to auto directives."""
     if arg is None:
         return 'object'
     else:
@@ -854,10 +861,10 @@ class ModuleDocumenter(Documenter):
     titles_allowed = True
 
     option_spec = {
+        'private-members': private_members_option, 'special-members': members_option,
         'members': members_option, 'undoc-members': bool_option,
         'noindex': bool_option, 'inherited-members': inherited_members_option,
-        'show-inheritance': bool_option, 'synopsis': identity,
-        'platform': identity, 'deprecated': bool_option,
+        'show-inheritance': bool_option, 'synopsis': identity,        'platform': identity, 'deprecated': bool_option,
         'member-order': member_order_option, 'exclude-members': members_set_option,
         'private-members': bool_option, 'special-members': members_option,
         'imported-members': bool_option, 'ignore-module-all': bool_option
