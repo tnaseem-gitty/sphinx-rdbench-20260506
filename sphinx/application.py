@@ -137,17 +137,17 @@ class Sphinx:
     def __init__(self, srcdir: str, confdir: str, outdir: str, doctreedir: str,
                  buildername: str, confoverrides: Dict = None,
                  status: IO = sys.stdout, warning: IO = sys.stderr,
-                 freshenv: bool = False, warningiserror: bool = False, tags: List[str] = None,
-                 verbosity: int = 0, parallel: int = 0, keep_going: bool = False) -> None:
-        self.phase = BuildPhase.INITIALIZATION
+                 freshenv: bool = False, warningiserror: bool = False,
+                 tags: List[str] = None, verbosity: int = 0, parallel: int = 0,
+                 keep_going: bool = False, quiet: bool = False) -> None:
         self.verbosity = verbosity
-        self.extensions = {}                    # type: Dict[str, Extension]
-        self.builder = None                     # type: Builder
-        self.env = None                         # type: BuildEnvironment
-        self.project = None                     # type: Project
-        self.registry = SphinxComponentRegistry()
-        self.html_themes = {}                   # type: Dict[str, str]
-
+        self.quiet = quiet
+        self.keep_going = keep_going
+        self._init_logging()
+        logging.getLogger('sphinx.util.i18n').setLevel(logging.DEBUG)  # Add this line
+        self.events = EventManager(self)
+        self.srcdir = abspath(srcdir)
+        self.confdir = abspath(confdir)
         # validate provided directories
         self.srcdir = abspath(srcdir)
         self.outdir = abspath(outdir)
@@ -277,10 +277,11 @@ class Sphinx:
         self._init_builder()
 
     def _init_i18n(self) -> None:
-        """Load translated strings from the configured localedirs if enabled in
-        the configuration.
-        """
+        logger.debug("Initializing i18n")
+        logger.debug(f"Config language: {self.config.language}")
+        logger.debug(f"Config locale_dirs: {self.config.locale_dirs}")
         if self.config.language is None:
+            logger.debug("No language specified, skipping i18n setup")
             self.translator, has_translation = locale.init([], None)
         else:
             logger.info(bold(__('loading translations [%s]... ') % self.config.language),
@@ -289,12 +290,20 @@ class Sphinx:
             # compile mo files if sphinx.po file in user locale directories are updated
             repo = CatalogRepository(self.srcdir, self.config.locale_dirs,
                                      self.config.language, self.config.source_encoding)
+            logger.debug(f"CatalogRepository created with: srcdir={self.srcdir}, "
+                         f"locale_dirs={self.config.locale_dirs}, "
+                         f"language={self.config.language}, "
+                         f"encoding={self.config.source_encoding}")
             for catalog in repo.catalogs:
+                logger.debug(f"Processing catalog: {catalog.domain}")
                 if catalog.domain == 'sphinx' and catalog.is_outdated():
+                    logger.debug(f"Catalog {catalog.domain} is outdated, writing mo file")
                     catalog.write_mo(self.config.language)
 
             locale_dirs = [None, path.join(package_dir, 'locale')] + list(repo.locale_dirs)
+            logger.debug(f"Final locale_dirs: {locale_dirs}")
             self.translator, has_translation = locale.init(locale_dirs, self.config.language)
+            logger.debug(f"Translator initialized, has_translation: {has_translation}")
             if has_translation or self.config.language == 'en':
                 # "en" never needs to be translated
                 logger.info(__('done'))
@@ -335,14 +344,17 @@ class Sphinx:
     # ---- main "build" method -------------------------------------------------
 
     def build(self, force_all: bool = False, filenames: List[str] = None) -> None:
-        self.phase = BuildPhase.READING
+        """Build the project."""
+        logger.debug("Starting build process")
+        logger.debug(f"force_all: {force_all}, filenames: {filenames}")
+        logger.debug(f"Current logging level for sphinx.util.i18n: {logging.getLogger('sphinx.util.i18n').level}")
+        logger.debug(f"Config locale_dirs: {self.config.locale_dirs}")
+        logger.debug(f"Config language: {self.config.language}")
+
+        self.phase = BuildPhase.INITIALIZATION
         try:
             if force_all:
                 self.builder.compile_all_catalogs()
-                self.builder.build_all()
-            elif filenames:
-                self.builder.compile_specific_catalogs(filenames)
-                self.builder.build_specific(filenames)
             else:
                 self.builder.compile_update_catalogs()
                 self.builder.build_update()

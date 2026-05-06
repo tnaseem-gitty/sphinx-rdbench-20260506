@@ -84,37 +84,62 @@ class CatalogRepository:
         self._locale_dirs = locale_dirs
         self.language = language
         self.encoding = encoding
+        logger.debug(f"CatalogRepository initialized with:")
+        logger.debug(f"  basedir: {basedir}")
+        logger.debug(f"  locale_dirs: {locale_dirs}")
+        logger.debug(f"  language: {language}")
+        logger.debug(f"  encoding: {encoding}")
 
     @property
     def locale_dirs(self) -> Generator[str, None, None]:
         if not self.language:
+            logger.debug("No language specified, skipping locale directories")
             return
 
         for locale_dir in self._locale_dirs:
             locale_dir = path.join(self.basedir, locale_dir)
-            if path.exists(path.join(locale_dir, self.language, 'LC_MESSAGES')):
+            expected_path = path.join(locale_dir, self.language, 'LC_MESSAGES')
+            logger.debug(f"Checking locale directory: {locale_dir}")
+            logger.debug(f"Expected path: {expected_path}")
+            if path.exists(expected_path):
+                logger.debug(f"Found valid locale directory: {locale_dir}")
                 yield locale_dir
+            else:
+                logger.debug(f"Skipping invalid locale directory: {locale_dir}")
 
     @property
     def pofiles(self) -> Generator[Tuple[str, str], None, None]:
         for locale_dir in self.locale_dirs:
             basedir = path.join(locale_dir, self.language, 'LC_MESSAGES')
+            logger.debug(f"Searching for .po files in: {basedir}")
             for root, dirnames, filenames in os.walk(basedir):
                 # skip dot-directories
                 for dirname in dirnames:
                     if dirname.startswith('.'):
                         dirnames.remove(dirname)
+                        logger.debug(f"Skipping dot-directory: {dirname}")
 
                 for filename in filenames:
                     if filename.endswith('.po'):
                         fullpath = path.join(root, filename)
+                        logger.debug(f"Found .po file: {fullpath}")
                         yield basedir, relpath(fullpath, basedir)
+                    else:
+                        logger.debug(f"Skipping non-.po file: {filename}")
 
     @property
     def catalogs(self) -> Generator[CatalogInfo, None, None]:
+        logger.debug(f"Searching for catalogs in locale directories")
         for basedir, filename in self.pofiles:
             domain = canon_path(path.splitext(filename)[0])
-            yield CatalogInfo(basedir, domain, self.encoding)
+            logger.debug(f"Creating CatalogInfo for domain: {domain}")
+            logger.debug(f"  basedir: {basedir}")
+            logger.debug(f"  filename: {filename}")
+            logger.debug(f"  encoding: {self.encoding}")
+            catalog_info = CatalogInfo(basedir, domain, self.encoding)
+            logger.debug(f"  po_path: {catalog_info.po_path}")
+            logger.debug(f"  mo_path: {catalog_info.mo_path}")
+            yield catalog_info
 
 
 def find_catalog(docname: str, compaction: bool) -> str:
@@ -168,36 +193,39 @@ def find_catalog_source_files(locale_dirs: List[str], locale: str, domains: List
        default is False.
     :return: [CatalogInfo(), ...]
     """
+    logger.debug(f"Finding catalog source files:")
+    logger.debug(f"  locale_dirs: {locale_dirs}")
+    logger.debug(f"  locale: {locale}")
+    logger.debug(f"  domains: {domains}")
+    logger.debug(f"  charset: {charset}")
+    logger.debug(f"  force_all: {force_all}")
+    logger.debug(f"  excluded: {excluded}")
     warnings.warn('find_catalog_source_files() is deprecated.',
                   RemovedInSphinx40Warning, stacklevel=2)
 
     catalogs = set()  # type: Set[CatalogInfo]
 
     if not locale:
+        logger.debug("No locale specified, returning empty catalog set")
         return catalogs  # locale is not specified
 
-    for locale_dir in locale_dirs:
-        if not locale_dir:
-            continue  # skip system locale directory
+    repo = CatalogRepository('.', locale_dirs, locale, charset)
+    
+    for catalog in repo.catalogs:
+        logger.debug(f"Processing catalog: {catalog.domain}")
+        if domains and catalog.domain not in domains:
+            logger.debug(f"Skipping catalog {catalog.domain} (not in specified domains)")
+            continue
+        if excluded(catalog.domain):
+            logger.debug(f"Skipping catalog {catalog.domain} (excluded)")
+            continue
+        if force_all or catalog.is_outdated():
+            logger.debug(f"Adding catalog {catalog.domain} to result set")
+            catalogs.add(catalog)
+        else:
+            logger.debug(f"Skipping catalog {catalog.domain} (not outdated and force_all is False)")
 
-        base_dir = path.join(locale_dir, locale, 'LC_MESSAGES')
-
-        if not path.exists(base_dir):
-            continue  # locale path is not found
-
-        for dirpath, dirnames, filenames in os.walk(base_dir, followlinks=True):
-            filenames = [f for f in filenames if f.endswith('.po')]
-            for filename in filenames:
-                if excluded(path.join(relpath(dirpath, base_dir), filename)):
-                    continue
-                base = path.splitext(filename)[0]
-                domain = relpath(path.join(dirpath, base), base_dir).replace(path.sep, SEP)
-                if domains and domain not in domains:
-                    continue
-                cat = CatalogInfo(base_dir, domain, charset)
-                if force_all or cat.is_outdated():
-                    catalogs.add(cat)
-
+    logger.debug(f"Returning {len(catalogs)} catalogs")
     return catalogs
 
 
