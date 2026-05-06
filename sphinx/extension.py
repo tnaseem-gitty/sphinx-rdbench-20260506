@@ -9,6 +9,7 @@
 """
 
 from typing import TYPE_CHECKING, Any, Dict
+from packaging import version
 
 from sphinx.config import Config
 from sphinx.errors import VersionRequirementError
@@ -51,7 +52,10 @@ def verify_needs_extensions(app: "Sphinx", config: Config) -> None:
                               'but it is not loaded.'), extname)
             continue
 
-        if extension.version == 'unknown version' or reqversion > extension.version:
+        if extension.version == 'unknown version':
+            logger.warning(__('The version of %s extension is unknown. '
+                              'Required version is %s.'), extname, reqversion)
+        elif version.parse(reqversion) > version.parse(extension.version):
             raise VersionRequirementError(__('This project needs the extension %s at least in '
                                              'version %s and therefore cannot be built with '
                                              'the loaded version (%s).') %
