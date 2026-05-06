@@ -1144,6 +1144,17 @@ class PythonDomain(Domain):
             else:
                 objtypes = self.objtypes_for_role(type)
             if objtypes is not None:
+                # Prioritize matches within the same module and class
+                if modname and classname:
+                    fullname = modname + '.' + classname + '.' + name
+                    if fullname in self.objects and self.objects[fullname].objtype in objtypes:
+                        return [(fullname, self.objects[fullname])]
+                elif modname:
+                    fullname = modname + '.' + name
+                    if fullname in self.objects and self.objects[fullname].objtype in objtypes:
+                        return [(fullname, self.objects[fullname])]
+                
+                # If no exact match found, fall back to the original behavior
                 if modname and classname:
                     fullname = modname + '.' + classname + '.' + name
                     if fullname in self.objects and self.objects[fullname].objtype in objtypes:
@@ -1162,7 +1173,15 @@ class PythonDomain(Domain):
                                    self.objects[oname].objtype in objtypes]
         else:
             # NOTE: searching for exact match, object type is not considered
-            if name in self.objects:
+            if modname and classname:
+                fullname = modname + '.' + classname + '.' + name
+                if fullname in self.objects:
+                    return [(fullname, self.objects[fullname])]
+            elif modname:
+                fullname = modname + '.' + name
+                if fullname in self.objects:
+                    return [(fullname, self.objects[fullname])]
+            elif name in self.objects:
                 newname = name
             elif type == 'mod':
                 # only exact matches allowed for modules
@@ -1171,9 +1190,6 @@ class PythonDomain(Domain):
                 newname = classname + '.' + name
             elif modname and modname + '.' + name in self.objects:
                 newname = modname + '.' + name
-            elif modname and classname and \
-                    modname + '.' + classname + '.' + name in self.objects:
-                newname = modname + '.' + classname + '.' + name
         if newname is not None:
             matches.append((newname, self.objects[newname]))
         return matches
