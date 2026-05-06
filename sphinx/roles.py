@@ -9,6 +9,12 @@
 """
 
 import re
+from typing import Any, Dict, List, Tuple
+
+from docutils import nodes, utils
+from docutils.nodes import Element, Node, TextElement, system_message
+from docutils.parsers.rst import roles
+from docutils.parsers.rst.states import Inliner
 import warnings
 from typing import Any, Dict, List, Tuple
 
@@ -35,7 +41,6 @@ if False:
 generic_docroles = {
     'command': addnodes.literal_strong,
     'dfn': nodes.emphasis,
-    'kbd': nodes.literal,
     'mailheader': addnodes.literal_emphasis,
     'makevar': addnodes.literal_strong,
     'manpage': addnodes.manpage,
@@ -44,6 +49,35 @@ generic_docroles = {
     'program': addnodes.literal_strong,  # XXX should be an x-ref
     'regexp': nodes.literal,
 }
+
+def kbd_role(name, rawtext, text, lineno, inliner, options={}, content=[]):
+    node = nodes.inline(rawtext, '', classes=['kbd'])
+    
+    # Split the text by spaces to handle multiple keystrokes
+    keystrokes = text.split()
+    
+    for i, keystroke in enumerate(keystrokes):
+        if i > 0:
+            node += nodes.Text(' ')  # Add space between keystrokes
+        
+        if keystroke in ['-', '+', '^']:
+            # Handle standalone separators
+            node += nodes.inline(keystroke, keystroke, classes=['kbd-key'])
+        else:
+            # Split each keystroke by separators (-, +, ^), but keep the separators
+            parts = re.split(r'([-+^])', keystroke)
+            
+            for part in parts:
+                if part in ['-', '+', '^']:
+                    node += nodes.Text(part)
+                elif part:  # Only add non-empty parts
+                    node += nodes.inline(part, part, classes=['kbd-key'])
+    
+    return [node], []
+
+# Register the new kbd role
+roles.register_local_role('kbd', kbd_role)
+
 
 
 # -- generic cross-reference role ----------------------------------------------
