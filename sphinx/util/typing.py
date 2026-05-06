@@ -103,10 +103,12 @@ def is_system_TypeVar(typ: Any) -> bool:
     modname = getattr(typ, '__module__', '')
     return modname == 'typing' and isinstance(typ, TypeVar)
 
+def ismock(cls: Type) -> bool:
+    """Check if a class is a mocked class."""
+    return hasattr(cls, '__module__') and cls.__module__.startswith('mock')
 
 def restify(cls: Optional[Type]) -> str:
-    """Convert python class to a reST reference."""
-    from sphinx.util import inspect  # lazy loading
+    """Convert python class to a reST reference."""    from sphinx.util import inspect  # lazy loading
 
     try:
         if cls is None or cls is NoneType:
