@@ -35,6 +35,8 @@ Sphinx documentation contents
    examples
    authors
    code_of_conduct
+   test_empty_tuple
+   test_empty_tuple
 
 
 
