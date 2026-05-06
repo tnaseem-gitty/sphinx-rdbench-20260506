@@ -445,10 +445,11 @@ def signature(subject: Callable, bound_method: bool = False, follow_wrapped: boo
         try:
             if _should_unwrap(subject):
                 signature = inspect.signature(subject)
+            elif hasattr(subject, '__wrapped__'):
+                signature = inspect.signature(subject.__wrapped__)
             else:
                 signature = inspect.signature(subject, follow_wrapped=follow_wrapped)
-        except ValueError:
-            # follow built-in wrappers up (ex. functools.lru_cache)
+        except ValueError:            # follow built-in wrappers up (ex. functools.lru_cache)
             signature = inspect.signature(subject)
         parameters = list(signature.parameters.values())
         return_annotation = signature.return_annotation
