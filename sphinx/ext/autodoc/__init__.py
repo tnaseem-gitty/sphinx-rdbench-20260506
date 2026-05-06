@@ -1073,17 +1073,28 @@ class ModuleDocumenter(Documenter):
 
     def get_object_members(self, want_all: bool) -> Tuple[bool, ObjectMembers]:
         members = self.get_module_members()
+        logger.warning(f"get_object_members called with want_all={want_all}")
+        logger.warning(f"self.__all__ = {self.__all__}")
         if want_all:
-            if not self.__all__:
+            if self.__all__ is None:
                 # for implicit module members, check __module__ to avoid
                 # documenting imported objects
+                logger.warning("__all__ is None, returning all members")
                 return True, list(members.values())
+            elif self.__all__ == []:
+                # Explicitly empty __all__, don't include any members
+                logger.warning("Explicitly empty __all__, returning no members")
+                self.add_line("   No members found for this module.", self.get_sourcename())
+                return False, []
             else:
+                logger.warning(f"Filtering members based on __all__: {self.__all__}")
+                filtered_members = []
                 for member in members.values():
-                    if member.__name__ not in self.__all__:
+                    if member.__name__ in self.__all__:
+                        filtered_members.append(member)
+                    else:
                         member.skipped = True
-
-                return False, list(members.values())
+                return False, filtered_members
         else:
             memberlist = self.options.members or []
             ret = []
@@ -1095,8 +1106,8 @@ class ModuleDocumenter(Documenter):
                                       'module %s, attribute %s') %
                                    (safe_getattr(self.object, '__name__', '???'), name),
                                    type='autodoc')
+            logger.warning(f"Returning specific members: {[m.__name__ for m in ret]}")
             return False, ret
-
     def sort_members(self, documenters: List[Tuple["Documenter", bool]],
                      order: str) -> List[Tuple["Documenter", bool]]:
         if order == 'bysource' and self.__all__:
