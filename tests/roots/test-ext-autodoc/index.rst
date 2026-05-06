@@ -13,3 +13,5 @@
 .. autofunction:: target.overload.sum
 
 .. autofunction:: target.typehints.tuple_args
+
+.. include:: class_property.rst

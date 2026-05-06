@@ -2661,7 +2661,7 @@ class PropertyDocumenter(DocstringStripSignatureMixin, ClassLevelDocumenter):  #
     @classmethod
     def can_document_member(cls, member: Any, membername: str, isattr: bool, parent: Any
                             ) -> bool:
-        return inspect.isproperty(member) and isinstance(parent, ClassDocumenter)
+        return (inspect.isproperty(member) or isinstance(member, classmethod)) and isinstance(parent, ClassDocumenter)
 
     def document_members(self, all_members: bool = False) -> None:
         pass
@@ -2675,6 +2675,8 @@ class PropertyDocumenter(DocstringStripSignatureMixin, ClassLevelDocumenter):  #
         sourcename = self.get_sourcename()
         if inspect.isabstractmethod(self.object):
             self.add_line('   :abstractmethod:', sourcename)
+        if isinstance(self.object, classmethod):
+            self.add_line('   :classmethod:', sourcename)
 
         if safe_getattr(self.object, 'fget', None) and self.config.autodoc_typehints != 'none':
             try:
@@ -2686,9 +2688,8 @@ class PropertyDocumenter(DocstringStripSignatureMixin, ClassLevelDocumenter):  #
             except TypeError as exc:
                 logger.warning(__("Failed to get a function signature for %s: %s"),
                                self.fullname, exc)
-                return None
             except ValueError:
-                return None
+                pass
 
 
 class NewTypeAttributeDocumenter(AttributeDocumenter):
