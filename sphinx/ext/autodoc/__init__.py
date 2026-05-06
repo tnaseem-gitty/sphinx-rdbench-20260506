@@ -1037,39 +1037,53 @@ class DocstringSignatureMixin:
     feature of reading the signature from the docstring.
     """
 
-    def _find_signature(self, encoding: str = None) -> Tuple[str, str]:
+    def _find_signature(self, encoding: str = None) -> List[Tuple[str, str]]:
+        """Find and parse function signatures from the first line of the docstring.
+
+        This method now supports multiple signatures in the docstring.
+
+        Args:
+            encoding (str, optional): Deprecated. The encoding of the docstring.
+
+        Returns:
+            List[Tuple[str, str]]: A list of tuples, where each tuple contains:
+                - args (str): The arguments of the function signature.
+                - retann (str): The return annotation of the function signature.
+
+        Each signature in the docstring should be on a separate line and follow the format:
+        `func_name(arg1, arg2, ...) -> return_type`
+        """
         if encoding is not None:
             warnings.warn("The 'encoding' argument to autodoc.%s._find_signature() is "
                           "deprecated." % self.__class__.__name__,
                           RemovedInSphinx40Warning, stacklevel=2)
-        docstrings = self.get_doc()
+        docstrings = self.get_doc(None)
         self._new_docstrings = docstrings[:]
-        result = None
+        results = []
         for i, doclines in enumerate(docstrings):
-            # no lines in docstring, no match
             if not doclines:
                 continue
-            # match first line of docstring against signature RE
-            match = py_ext_sig_re.match(doclines[0])
-            if not match:
-                continue
-            exmod, path, base, args, retann = match.groups()
-            # the base name must match ours
-            valid_names = [self.objpath[-1]]  # type: ignore
-            if isinstance(self, ClassDocumenter):
-                valid_names.append('__init__')
-                if hasattr(self.object, '__mro__'):
-                    valid_names.extend(cls.__name__ for cls in self.object.__mro__)
-            if base not in valid_names:
-                continue
-            # re-prepare docstring to ignore more leading indentation
-            tab_width = self.directive.state.document.settings.tab_width  # type: ignore
-            self._new_docstrings[i] = prepare_docstring('\n'.join(doclines[1:]),
-                                                        tabsize=tab_width)
-            result = args, retann
-            # don't look any further
-            break
-        return result
+            for j, line in enumerate(doclines):
+                if line.strip().startswith(':'):
+                    break
+                m = py_ext_sig_re.match(line.strip())
+                if m:
+                    groups = m.groups()
+                    if len(groups) == 5:
+                        _, _, name, args, retann = groups
+                        if args:
+                            args = args.strip()
+                        if retann:
+                            retann = retann.strip()
+                        else:
+                            retann = ''
+                        results.append((args, retann))
+            if results:
+                docstrings[i] = doclines[j + 1:]
+                tab_width = self.directive.state.document.settings.tab_width  # type: ignore
+                self._new_docstrings[i] = prepare_docstring('\n'.join(docstrings[i]),
+                                                            tabsize=tab_width)
+        return results
 
     def get_doc(self, encoding: str = None, ignore: int = None) -> List[List[str]]:
         if encoding is not None:
@@ -1082,13 +1096,28 @@ class DocstringSignatureMixin:
         return super().get_doc(None, ignore)  # type: ignore
 
     def format_signature(self, **kwargs: Any) -> str:
+        """Format the signature found in the docstring.
+
+        This method supports multiple signatures found in the docstring.
+
+        Returns:
+            str: A string representation of all found signatures, joined by ' or '.
+        """
         if self.args is None and self.env.config.autodoc_docstring_signature:  # type: ignore
             # only act if a signature is not explicitly given already, and if
             # the feature is enabled
-            result = self._find_signature()
-            if result is not None:
-                self.args, self.retann = result
-        return super().format_signature(**kwargs)  # type: ignore
+            results = self._find_signature()
+            if results:
+                signatures = []
+                for args, retann in results:
+                    sig = ''
+                    if args:
+                        sig += '(' + args + ')'
+                    if retann:
+                        sig += ' -> ' + retann
+                    signatures.append(sig)
+                return ' or '.join(signatures)
+        return super().format_signature(**kwargs)
 
 
 class DocstringStripSignatureMixin(DocstringSignatureMixin):
@@ -1100,12 +1129,15 @@ class DocstringStripSignatureMixin(DocstringSignatureMixin):
         if self.args is None and self.env.config.autodoc_docstring_signature:  # type: ignore
             # only act if a signature is not explicitly given already, and if
             # the feature is enabled
-            result = self._find_signature()
-            if result is not None:
-                # Discarding _args is a only difference with
-                # DocstringSignatureMixin.format_signature.
-                # Documenter.format_signature use self.args value to format.
-                _args, self.retann = result
+            results = self._find_signature()
+            if results:
+                # We only keep the last return annotation, if any.
+                self.retann = results[-1][1] if results[-1][1] else None
+                # Remove all signatures from the docstring
+                self._new_docstrings = [
+                    [line for line in docstring if not py_ext_sig_re.match(line.strip())]
+                    for docstring in self._new_docstrings
+                ]
         return super().format_signature(**kwargs)
 
 

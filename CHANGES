@@ -34,6 +34,7 @@ Deprecated
 Features added
 --------------
 
+* autodoc: Add support for multiple signatures in docstrings
 * LaTeX: Make the ``toplevel_sectioning`` setting optional in LaTeX theme
 * LaTeX: Allow to override papersize and pointsize from LaTeX themes
 * LaTeX: Add :confval:`latex_theme_options` to override theme options
