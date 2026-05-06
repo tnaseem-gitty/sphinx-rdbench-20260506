@@ -166,10 +166,11 @@ class CheckExternalLinksBuilder(Builder):
                     # Read the whole document and see if #anchor exists
                     response = requests.get(req_url, stream=True, config=self.app.config,
                                             auth=auth_info, **kwargs)
+                    response.raise_for_status()  # This will raise HTTPError if status is 4xx or 5xx
                     found = check_anchor(response, unquote(anchor))
 
                     if not found:
-                        raise Exception(__("Anchor '%s' not found") % anchor)
+                        return 'broken', __("Anchor '%s' not found") % anchor, 0
                 else:
                     try:
                         # try a HEAD request first, which should be easier on
@@ -191,7 +192,7 @@ class CheckExternalLinksBuilder(Builder):
                     # We'll take "Service Unavailable" as ignored.
                     return 'ignored', str(err), 0
                 else:
-                    return 'broken', str(err), 0
+                    return 'broken', str(err), err.response.status_code
             except Exception as err:
                 if is_ssl_error(err):
                     return 'ignored', str(err), 0

@@ -73,7 +73,7 @@ def test_defaults_json(app, status, warning):
         'filename': 'links.txt',
         'lineno': 18,
         'status': 'broken',
-        'code': 0,
+        'code': 404,
         'uri': 'https://www.google.com/image2.png',
         'info': '404 Client Error: Not Found for url: https://www.google.com/image2.png'
     }
