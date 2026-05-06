@@ -54,11 +54,10 @@ from sphinx.pycode import ast
     ("- 1", "- 1"),                             # UnaryOp
     ("- a", "- a"),                             # USub
     ("(1, 2, 3)", "(1, 2, 3)"),                   # Tuple
-    ("()", "()"),                               # Tuple (empty)
+    ("(1,)", "(1,)"),                           # Tuple (single element)
 ])
 def test_unparse(source, expected):
-    module = ast.parse(source)
-    assert ast.unparse(module.body[0].value, source) == expected
+    module = ast.parse(source)    assert ast.unparse(module.body[0].value, source) == expected
 
 
 def test_unparse_None():
