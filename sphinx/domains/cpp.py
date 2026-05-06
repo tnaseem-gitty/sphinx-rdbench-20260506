@@ -12,11 +12,10 @@ import re
 from typing import (
     Any, Callable, Dict, Generator, Iterator, List, Tuple, Type, TypeVar, Union, Optional
 )
-
+user_defined_literal_re = re.compile(r'\d+(\.\d+)?[eE][+-]?\d+[a-zA-Z_]\w*')
 from docutils import nodes
 from docutils.nodes import Element, Node, TextElement, system_message
 from docutils.parsers.rst import directives
-
 from sphinx import addnodes
 from sphinx.addnodes import desc_signature, pending_xref
 from sphinx.application import Sphinx
@@ -34,12 +33,10 @@ from sphinx.util.cfamily import (
     NoOldIdError, ASTBaseBase, ASTAttribute, verify_description_mode, StringifyTransform,
     BaseParser, DefinitionError, UnsupportedMultiCharacterCharLiteral,
     identifier_re, anon_identifier_re, integer_literal_re, octal_literal_re,
-    hex_literal_re, binary_literal_re, float_literal_re,
-    char_literal_re
+    hex_literal_re, binary_literal_re, float_literal_re, char_literal_re, user_defined_literal_re
 )
 from sphinx.util.docfields import Field, GroupedField
-from sphinx.util.docutils import SphinxDirective
-from sphinx.util.nodes import make_refnode
+from sphinx.util.docutils import SphinxDirectivefrom sphinx.util.nodes import make_refnode
 
 
 logger = logging.getLogger(__name__)
@@ -788,10 +785,24 @@ class ASTExpression(ASTBase):
 class ASTLiteral(ASTExpression):
     pass
 
+class ASTUserDefinedLiteral(ASTLiteral):
+    def __init__(self, data: str) -> None:
+        self.data = data
+
+    def _stringify(self, transform: StringifyTransform) -> str:
+        return self.data
+
+    def get_id(self, version: int) -> str:
+        return "L%sE" % self.data
+
+    def describe_signature(self, signode: TextElement, mode: str,
+                           env: "BuildEnvironment", symbol: "Symbol") -> None:
+        txt = str(self)
+        signode.append(nodes.Text(txt, txt))
+
 
 class ASTPointerLiteral(ASTLiteral):
-    def _stringify(self, transform: StringifyTransform) -> str:
-        return 'nullptr'
+    def _stringify(self, transform: StringifyTransform) -> str:        return 'nullptr'
 
     def get_id(self, version: int) -> str:
         return 'LDnE'
@@ -4682,12 +4693,12 @@ class DefinitionParser(BaseParser):
                 self.fail("Can not handle character literal"
                           " resulting in multiple decoded characters.")
 
-        # TODO: user-defined lit
-        return None
+        # user-defined literal
+        if self.match(user_defined_literal_re):
+            return ASTUserDefinedLiteral(self.matched_text)
 
     def _parse_fold_or_paren_expression(self) -> ASTExpression:
-        # "(" expression ")"
-        # fold-expression
+        # "(" expression ")"        # fold-expression
         # -> ( cast-expression fold-operator ... )
         #  | ( ... fold-operator cast-expression )
         #  | ( cast-expression fold-operator ... fold-operator cast-expression
