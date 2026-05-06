@@ -5,11 +5,10 @@ Sphinx documentation contents
 
 .. toctree::
    :maxdepth: 2
-
+   reproduce
    usage/index
    development/index
    man/index
-
    templating
    latex
    extdev/index

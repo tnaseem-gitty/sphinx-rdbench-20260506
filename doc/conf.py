@@ -9,11 +9,10 @@ extensions = ['sphinx.ext.autodoc', 'sphinx.ext.doctest', 'sphinx.ext.todo',
               'sphinx.ext.autosummary', 'sphinx.ext.extlinks',
               'sphinx.ext.intersphinx',
               'sphinx.ext.viewcode', 'sphinx.ext.inheritance_diagram']
-
+napoleon_use_param = True
 master_doc = 'contents'
 templates_path = ['_templates']
 exclude_patterns = ['_build']
-
 project = 'Sphinx'
 copyright = '2007-2020, Georg Brandl and the Sphinx team'
 version = sphinx.__display_version__
