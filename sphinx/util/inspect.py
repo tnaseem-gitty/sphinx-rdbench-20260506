@@ -304,6 +304,9 @@ def is_cython_function_or_method(obj: Any) -> bool:
     except AttributeError:
         return False
 
+def ismock(obj: Any) -> bool:
+    """Check if the object is a mock object."""
+    return hasattr(obj, '__sphinx_mock__')
 
 def isattributedescriptor(obj: Any) -> bool:
     """Check if the object is an attribute like descriptor."""

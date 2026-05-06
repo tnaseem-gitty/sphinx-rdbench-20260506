@@ -16,7 +16,6 @@ from inspect import Parameter, Signature
 from types import ModuleType
 from typing import (TYPE_CHECKING, Any, Callable, Dict, Iterator, List, Optional, Sequence,
                     Set, Tuple, Type, TypeVar, Union)
-
 from docutils.statemachine import StringList
 
 import sphinx
@@ -26,7 +25,8 @@ from sphinx.deprecation import RemovedInSphinx50Warning, RemovedInSphinx60Warnin
 from sphinx.environment import BuildEnvironment
 from sphinx.ext.autodoc.importer import (get_class_members, get_object_members, import_module,
                                          import_object)
-from sphinx.ext.autodoc.mock import ismock, mock, undecorate
+from sphinx.ext.autodoc.mock import mock, undecorate
+from sphinx.util.inspect import ismock
 from sphinx.locale import _, __
 from sphinx.pycode import ModuleAnalyzer, PycodeError
 from sphinx.util import inspect, logging
@@ -1571,6 +1571,10 @@ class ClassDocumenter(DocstringSignatureMixin, ModuleLevelDocumenter):  # type: 
             return None
 
         if sig is None:
+            return None
+
+        from sphinx.util.inspect import ismock
+        if ismock(self.object):
             return None
 
         return stringify_signature(sig, show_return_annotation=False, **kwargs)
