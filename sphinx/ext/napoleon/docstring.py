@@ -245,35 +245,37 @@ class GoogleDocstring:
         return lines
 
     def _consume_field(self, parse_type: bool = True, prefer_type: bool = False
-                       ) -> Tuple[str, str, List[str]]:
+                       ) -> List[Tuple[str, str, List[str]]]:
         line = next(self._line_iter)
 
         before, colon, after = self._partition_field_on_colon(line)
-        _name, _type, _desc = before, '', after
+        names = [name.strip() for name in before.split(',')]
+        _type, _desc = '', after
 
         if parse_type:
             match = _google_typed_arg_regex.match(before)
             if match:
-                _name = match.group(1)
+                names = [name.strip() for name in match.group(1).split(',')]
                 _type = match.group(2)
 
-        _name = self._escape_args_and_kwargs(_name)
+        names = [self._escape_args_and_kwargs(name) for name in names]
 
         if prefer_type and not _type:
-            _type, _name = _name, _type
+            _type, names[0] = names[0], _type
+
         indent = self._get_indent(line) + 1
         _descs = [_desc] + self._dedent(self._consume_indented_block(indent))
         _descs = self.__class__(_descs, self._config).lines()
-        return _name, _type, _descs
+
+        return [(name, _type, _descs) for name in names]
 
     def _consume_fields(self, parse_type: bool = True, prefer_type: bool = False
                         ) -> List[Tuple[str, str, List[str]]]:
         self._consume_empty()
         fields = []
         while not self._is_section_break():
-            _name, _type, _desc = self._consume_field(parse_type, prefer_type)
-            if _name or _type or _desc:
-                fields.append((_name, _type, _desc,))
+            field_list = self._consume_field(parse_type, prefer_type)
+            fields.extend(field_list)
         return fields
 
     def _consume_inline_attribute(self) -> Tuple[str, List[str]]:
@@ -391,16 +393,18 @@ class GoogleDocstring:
                                 ) -> List[str]:
         lines = []
         for _name, _type, _desc in fields:
+            names = [name.strip() for name in _name.split(',')]
             _desc = self._strip_empty(_desc)
-            if any(_desc):
-                _desc = self._fix_field_desc(_desc)
-                field = ':%s %s: ' % (field_role, _name)
-                lines.extend(self._format_block(field, _desc))
-            else:
-                lines.append(':%s %s:' % (field_role, _name))
+            for name in names:
+                if any(_desc):
+                    _desc = self._fix_field_desc(_desc)
+                    field = ':%s %s: ' % (field_role, name)
+                    lines.extend(self._format_block(field, _desc))
+                else:
+                    lines.append(':%s %s:' % (field_role, name))
 
-            if _type:
-                lines.append(':%s %s: %s' % (type_role, _name, _type))
+                if _type:
+                    lines.append(':%s %s: %s' % (type_role, name, _type))
         return lines + ['']
 
     def _format_field(self, _name: str, _type: str, _desc: List[str]) -> List[str]:
@@ -436,17 +440,14 @@ class GoogleDocstring:
                        ) -> List[str]:
         field_type = ':%s:' % field_type.strip()
         padding = ' ' * len(field_type)
-        multi = len(fields) > 1
         lines = []  # type: List[str]
         for _name, _type, _desc in fields:
-            field = self._format_field(_name, _type, _desc)
-            if multi:
-                if lines:
-                    lines.extend(self._format_block(padding + ' * ', field))
-                else:
-                    lines.extend(self._format_block(field_type + ' * ', field))
-            else:
-                lines.extend(self._format_block(field_type + ' ', field))
+            names = [name.strip() for name in _name.split(',')]
+            for i, name in enumerate(names):
+                field = self._format_field(name, _type, _desc if i == len(names) - 1 else [])
+                lines.extend(self._format_block(field_type + ' ' if not lines else padding + ' ', field))
+                if i < len(names) - 1:  # Add an empty line between parameters
+                    lines.append('')
         if lines and lines[-1]:
             lines.append('')
         return lines
@@ -1088,14 +1089,15 @@ class NumpyDocstring(GoogleDocstring):
             return func(name)
 
     def _consume_field(self, parse_type: bool = True, prefer_type: bool = False
-                       ) -> Tuple[str, str, List[str]]:
+                       ) -> List[Tuple[str, str, List[str]]]:
         line = next(self._line_iter)
         if parse_type:
-            _name, _, _type = self._partition_field_on_colon(line)
+            before, _, _type = self._partition_field_on_colon(line)
         else:
-            _name, _type = line, ''
-        _name, _type = _name.strip(), _type.strip()
-        _name = self._escape_args_and_kwargs(_name)
+            before, _type = line, ''
+        names = [name.strip() for name in before.split(',')]
+        _type = _type.strip()
+        names = [self._escape_args_and_kwargs(name) for name in names]
         _type = _convert_numpy_type_spec(
             _type,
             location=self._get_location(),
@@ -1103,11 +1105,11 @@ class NumpyDocstring(GoogleDocstring):
         )
 
         if prefer_type and not _type:
-            _type, _name = _name, _type
+            _type, names[0] = names[0], _type
         indent = self._get_indent(line) + 1
         _desc = self._dedent(self._consume_indented_block(indent))
         _desc = self.__class__(_desc, self._config).lines()
-        return _name, _type, _desc
+        return [(name, _type, _desc) for name in names]
 
     def _consume_returns_section(self) -> List[Tuple[str, str, List[str]]]:
         return self._consume_fields(prefer_type=True)
