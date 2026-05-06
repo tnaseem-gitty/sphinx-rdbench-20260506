@@ -865,3 +865,30 @@ def test_warn_missing_reference(app, status, warning):
     assert 'index.rst:6: WARNING: undefined label: no-label' in warning.getvalue()
     assert ('index.rst:6: WARNING: Failed to create a cross reference. A title or caption not found: existing-label'
             in warning.getvalue())
+
+
+@pytest.mark.sphinx('dummy', testroot='domain-py-xref-ambiguous')
+def test_ambiguous_class_lookup(app, status, warning):
+    app.builder.build_all()
+    doctree = app.env.get_doctree('index')
+    
+    refnodes = list(doctree.traverse(pending_xref))
+    
+    # Check that the reference to 'A' in mod.submod context resolves to 'mod.submod.A'
+    assert_node(refnodes[0], 
+                refdomain='py', 
+                reftype='class',
+                reftarget='A',
+                refwarn=False)
+    assert refnodes[0]['reftarget'] == 'mod.submod.A'
+    
+    # Check that the reference to 'A' in mod context resolves to 'mod.A'
+    assert_node(refnodes[1],
+                refdomain='py',
+                reftype='class',
+                reftarget='A',
+                refwarn=False)
+    assert refnodes[1]['reftarget'] == 'mod.A'
+
+    # Ensure no warnings about ambiguous references
+    assert 'more than one target found for cross-reference' not in warning.getvalue()

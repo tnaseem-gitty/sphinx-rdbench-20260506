@@ -82,6 +82,8 @@ Bugs fixed
 * #8545: autodoc: a __slots__ attribute is not documented even having docstring
 * #741: autodoc: inherited-members doesn't work for instance attributes on super
   class
+* Fixed issue with ambiguous class lookups in cross-references, prioritizing
+  matches in the current module and avoiding duplicate results
 * #8477: autosummary: non utf-8 reST files are generated when template contains
   multibyte characters
 * #8501: autosummary: summary extraction splits text after "el at." unexpectedly

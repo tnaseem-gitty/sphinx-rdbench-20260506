@@ -1234,10 +1234,11 @@ class PythonDomain(Domain):
                 self.modules[modname] = mod
 
     def find_obj(self, env: BuildEnvironment, modname: str, classname: str,
-                 name: str, type: str, searchmode: int = 0
+                 name: str, type: str, searchmode: int = 0, current_module: str = None
                  ) -> List[Tuple[str, ObjectEntry]]:
         """Find a Python object for "name", perhaps using the given module
-        and/or classname.  Returns a list of (name, object entry) tuples.
+        and/or classname. Returns a list of (name, object entry) tuples.
+        Prioritizes matches in the current module and avoids duplicate results.
         """
         # skip parens
         if name[-2:] == '()':
@@ -1248,45 +1249,47 @@ class PythonDomain(Domain):
 
         matches = []  # type: List[Tuple[str, ObjectEntry]]
 
-        newname = None
+        def add_match(name: str) -> None:
+            if name in self.objects and (name, self.objects[name]) not in matches:
+                matches.append((name, self.objects[name]))
+
         if searchmode == 1:
             if type is None:
                 objtypes = list(self.object_types)
             else:
                 objtypes = self.objtypes_for_role(type)
             if objtypes is not None:
+                if current_module:
+                    add_match(f"{current_module}.{name}")
                 if modname and classname:
-                    fullname = modname + '.' + classname + '.' + name
-                    if fullname in self.objects and self.objects[fullname].objtype in objtypes:
-                        newname = fullname
-                if not newname:
-                    if modname and modname + '.' + name in self.objects and \
-                       self.objects[modname + '.' + name].objtype in objtypes:
-                        newname = modname + '.' + name
-                    elif name in self.objects and self.objects[name].objtype in objtypes:
-                        newname = name
-                    else:
-                        # "fuzzy" searching mode
-                        searchname = '.' + name
-                        matches = [(oname, self.objects[oname]) for oname in self.objects
-                                   if oname.endswith(searchname) and
-                                   self.objects[oname].objtype in objtypes]
+                    add_match(f"{modname}.{classname}.{name}")
+                if modname:
+                    add_match(f"{modname}.{name}")
+                add_match(name)
+                # "fuzzy" searching mode
+                searchname = '.' + name
+                for oname in self.objects:
+                    if oname.endswith(searchname) and self.objects[oname].objtype in objtypes:
+                        add_match(oname)
         else:
             # NOTE: searching for exact match, object type is not considered
-            if name in self.objects:
-                newname = name
-            elif type == 'mod':
+            if current_module:
+                add_match(f"{current_module}.{name}")
+            if type == 'mod':
                 # only exact matches allowed for modules
-                return []
-            elif classname and classname + '.' + name in self.objects:
-                newname = classname + '.' + name
-            elif modname and modname + '.' + name in self.objects:
-                newname = modname + '.' + name
-            elif modname and classname and \
-                    modname + '.' + classname + '.' + name in self.objects:
-                newname = modname + '.' + classname + '.' + name
-        if newname is not None:
-            matches.append((newname, self.objects[newname]))
+                add_match(name)
+            elif classname:
+                add_match(f"{classname}.{name}")
+            if modname:
+                add_match(f"{modname}.{name}")
+            if modname and classname:
+                add_match(f"{modname}.{classname}.{name}")
+            add_match(name)
+
+        # Sort matches based on current_module
+        if current_module:
+            matches.sort(key=lambda x: self._module_priority(x[0], current_module), reverse=True)
+
         return matches
 
     def resolve_xref(self, env: BuildEnvironment, fromdocname: str, builder: Builder,
@@ -1295,9 +1298,9 @@ class PythonDomain(Domain):
         modname = node.get('py:module')
         clsname = node.get('py:class')
         searchmode = 1 if node.hasattr('refspecific') else 0
+        current_module = env.ref_context.get('py:module')
         matches = self.find_obj(env, modname, clsname, target,
-                                type, searchmode)
-
+                                type, searchmode, current_module)
         if not matches and type == 'attr':
             # fallback to meth (for property)
             matches = self.find_obj(env, modname, clsname, target, 'meth', searchmode)
@@ -1323,7 +1326,8 @@ class PythonDomain(Domain):
         results = []  # type: List[Tuple[str, Element]]
 
         # always search in "refspecific" mode with the :any: role
-        matches = self.find_obj(env, modname, clsname, target, None, 1)
+        current_module = env.ref_context.get('py:module')
+        matches = self.find_obj(env, modname, clsname, target, None, 1, current_module)
         for name, obj in matches:
             if obj[2] == 'module':
                 results.append(('py:mod',
