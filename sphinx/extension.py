@@ -9,10 +9,10 @@
 """
 
 from typing import TYPE_CHECKING, Any, Dict
+from packaging.version import Version
 
 from sphinx.config import Config
-from sphinx.errors import VersionRequirementError
-from sphinx.locale import __
+from sphinx.errors import VersionRequirementErrorfrom sphinx.locale import __
 from sphinx.util import logging
 
 if TYPE_CHECKING:
@@ -50,12 +50,10 @@ def verify_needs_extensions(app: "Sphinx", config: Config) -> None:
             logger.warning(__('The %s extension is required by needs_extensions settings, '
                               'but it is not loaded.'), extname)
             continue
-
-        if extension.version == 'unknown version' or reqversion > extension.version:
+        if extension.version == 'unknown version' or Version(extension.version) < Version(reqversion):
             raise VersionRequirementError(__('This project needs the extension %s at least in '
                                              'version %s and therefore cannot be built with '
-                                             'the loaded version (%s).') %
-                                          (extname, reqversion, extension.version))
+                                             'the loaded version (%s).') %                                          (extname, reqversion, extension.version))
 
 
 def setup(app: "Sphinx") -> Dict[str, Any]:
