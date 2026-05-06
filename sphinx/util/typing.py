@@ -348,16 +348,15 @@ def _stringify_py37(annotation: Any) -> str:
         elif qualname == 'Union':
             if len(annotation.__args__) > 1 and annotation.__args__[-1] is NoneType:
                 if len(annotation.__args__) > 2:
-                    args = ', '.join(stringify(a) for a in annotation.__args__[:-1])
+                    args = ' | '.join(stringify(a) for a in annotation.__args__[:-1])
                     return 'Optional[Union[%s]]' % args
                 else:
                     return 'Optional[%s]' % stringify(annotation.__args__[0])
             else:
-                args = ', '.join(stringify(a) for a in annotation.__args__)
+                args = ' | '.join(stringify(a) for a in annotation.__args__)
                 return 'Union[%s]' % args
         elif qualname == 'types.Union':
-            if len(annotation.__args__) > 1 and None in annotation.__args__:
-                args = ' | '.join(stringify(a) for a in annotation.__args__ if a)
+            if len(annotation.__args__) > 1 and None in annotation.__args__:                args = ' | '.join(stringify(a) for a in annotation.__args__ if a)
                 return 'Optional[%s]' % args
             else:
                 return ' | '.join(stringify(a) for a in annotation.__args__)
