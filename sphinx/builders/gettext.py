@@ -32,9 +32,8 @@ class Message:
     """An entry of translatable message."""
     def __init__(self, text: str, locations: List[Tuple[str, int]], uuids: List[str]):
         self.text = text
-        self.locations = locations
+        self.locations = list(set(locations))  # Ensure unique locations
         self.uuids = uuids
-
 
 class Catalog:
     """Catalog of translatable messages."""
@@ -53,11 +52,15 @@ class Catalog:
         if msg not in self.metadata:  # faster lookup in hash
             self.messages.append(msg)
             self.metadata[msg] = []
-        self.metadata[msg].append((origin.source, origin.line, origin.uid))  # type: ignore
+        if (origin.source, origin.line, origin.uid) not in self.metadata[msg]:
+            print(f"Adding location: {(origin.source, origin.line, origin.uid)} for message: {msg}")
+            self.metadata[msg].append((origin.source, origin.line, origin.uid))  # type: ignore
+        else:
+            print(f"Duplicate location: {(origin.source, origin.line, origin.uid)} for message: {msg}")
+            self.metadata[msg].append((origin.source, origin.line, origin.uid))  # type: ignore
 
     def __iter__(self) -> Generator[Message, None, None]:
-        for message in self.messages:
-            positions = [(source, line) for source, line, uuid in self.metadata[message]]
+        for message in self.messages:            positions = [(source, line) for source, line, uuid in self.metadata[message]]
             uuids = [uuid for source, line, uuid in self.metadata[message]]
             yield Message(message, positions, uuids)
 
