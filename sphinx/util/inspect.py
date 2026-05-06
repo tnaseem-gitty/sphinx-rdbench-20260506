@@ -913,5 +913,11 @@ def getdoc(obj: Any, attrgetter: Callable = safe_getattr,
                     doc = inspect.getdoc(meth)
                     if doc:
                         break
+                # Check for inherited attributes
+                attr = getattr(basecls, name, None)
+                if attr is not None:
+                    doc = attr.__doc__
+                    if doc:
+                        break
 
     return doc
