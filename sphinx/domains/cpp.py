@@ -882,6 +882,23 @@ class ASTCharLiteral(ASTLiteral):
         signode.append(nodes.Text(txt, txt))
 
 
+class ASTUserDefinedLiteral(ASTLiteral):
+    def __init__(self, literal: str, suffix: str) -> None:
+        self.literal = literal
+        self.suffix = suffix
+
+    def _stringify(self, transform: StringifyTransform) -> str:
+        return self.literal + self.suffix
+
+    def get_id(self, version: int) -> str:
+        return f"L{len(self.literal)}_{self.suffix}E"
+
+    def describe_signature(self, signode: TextElement, mode: str,
+                           env: "BuildEnvironment", symbol: "Symbol") -> None:
+        txt = str(self)
+        signode.append(nodes.Text(txt, txt))
+
+
 class ASTThisLiteral(ASTExpression):
     def _stringify(self, transform: StringifyTransform) -> str:
         return "this"
@@ -4643,48 +4660,69 @@ class DefinitionParser(BaseParser):
             self.pos += 1
         return self.definition[startPos:self.pos]
 
-    def _parse_literal(self) -> ASTLiteral:
-        # -> integer-literal
-        #  | character-literal
-        #  | floating-literal
-        #  | string-literal
-        #  | boolean-literal -> "false" | "true"
-        #  | pointer-literal -> "nullptr"
-        #  | user-defined-literal
-        self.skip_ws()
-        if self.skip_word('nullptr'):
-            return ASTPointerLiteral()
-        if self.skip_word('true'):
-            return ASTBooleanLiteral(True)
-        if self.skip_word('false'):
-            return ASTBooleanLiteral(False)
-        for regex in [float_literal_re, binary_literal_re, hex_literal_re,
-                      integer_literal_re, octal_literal_re]:
+    print("Entering _parse_literal")  # Debug print
+def _parse_literal(self) -> ASTLiteral:
+            self.skip_ws()
+            if self.skip_word('nullptr'):
+                return ASTPointerLiteral()
+            if self.skip_word('true'):
+                return ASTBooleanLiteral(True)
+            if self.skip_word('false'):
+                return ASTBooleanLiteral(False)
+    
+            print("Checking for user-defined literals")  # Debug print
+            # Check for user-defined literals first
             pos = self.pos
-            if self.match(regex):
-                while self.current_char in 'uUlLfF':
-                    self.pos += 1
-                return ASTNumberLiteral(self.definition[pos:self.pos])
-
-        string = self._parse_string()
-        if string is not None:
-            return ASTStringLiteral(string)
-
-        # character-literal
-        if self.match(char_literal_re):
-            prefix = self.last_match.group(1)  # may be None when no prefix
-            data = self.last_match.group(2)
-            try:
-                return ASTCharLiteral(prefix, data)
-            except UnicodeDecodeError as e:
-                self.fail("Can not handle character literal. Internal error was: %s" % e)
-            except UnsupportedMultiCharacterCharLiteral:
-                self.fail("Can not handle character literal"
-                          " resulting in multiple decoded characters.")
-
-        # TODO: user-defined lit
-        return None
-
+            for regex in [float_literal_re, binary_literal_re, hex_literal_re,
+                          integer_literal_re, octal_literal_re, char_literal_re]:
+                if self.match(regex):
+                    literal_end = self.pos
+                    if self.current_char == '_':
+                        self.pos += 1
+                        while self.current_char.isalnum() or self.current_char == '_':
+                            self.pos += 1
+                        return ASTUserDefinedLiteral(self.definition[pos:literal_end],
+                                                     self.definition[literal_end:self.pos])
+                    else:
+                        self.pos = pos  # reset position if no UDL suffix found
+    
+            # Handle string literals
+            print("Checking for string literals")  # Debug print
+            string = self._parse_string()
+            if string is not None:
+                if string[-1] == '_':
+                    suffix_start = len(string) - 1
+                    while suffix_start > 0 and (string[suffix_start-1].isalnum() or string[suffix_start-1] == '_'):
+                        suffix_start -= 1
+                    return ASTUserDefinedLiteral(string[:suffix_start], string[suffix_start:])
+                return ASTStringLiteral(string)
+            print("Checking for other literal types")  # Debug print
+    
+            # Check for other literal types
+            for regex in [float_literal_re, binary_literal_re, hex_literal_re,
+                          integer_literal_re, octal_literal_re]:
+                pos = self.pos
+                if self.match(regex):
+                    while self.current_char in 'uUlLfF':
+                        self.pos += 1
+            print("Checking for character literals")  # Debug print
+            return ASTNumberLiteral(self.definition[pos:self.pos])
+    
+            # character-literal
+            if self.match(char_literal_re):
+                prefix = self.last_match.group(1)  # may be None when no prefix
+                data = self.last_match.group(2)
+                try:
+                    return ASTCharLiteral(prefix, data)
+                except UnicodeDecodeError as e:
+                    self.fail("Can not handle character literal. Internal error was: %s" % e)
+                except UnsupportedMultiCharacterCharLiteral:
+                    self.fail("Can not handle character literal"
+    print("No literal matched")  # Debug print
+                      " resulting in multiple decoded characters.")
+    
+    return None
+    
     def _parse_fold_or_paren_expression(self) -> ASTExpression:
         # "(" expression ")"
         # fold-expression
