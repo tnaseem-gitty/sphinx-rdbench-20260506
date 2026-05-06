@@ -35,6 +35,7 @@ Bugs fixed
   from the previous abbr role
 * C and C++, removed ``noindex`` directive option as it did
   nothing.
+* Fixed issue with autodoc not properly documenting decorated __init__ methods.
 
 Testing
 --------

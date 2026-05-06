@@ -88,6 +88,11 @@ inserting them into the page source under a suitable :rst:dir:`py:module`,
          .. method:: boil(time=10)
 
             Boil the noodle *time* minutes.
+   .. note::
+
+      As of version 3.2.0, autodoc properly documents decorated ``__init__`` methods.
+      This means that if your class's ``__init__`` method is decorated, its
+      docstring will still be included in the generated documentation.
 
    **Options and advanced usage**
 

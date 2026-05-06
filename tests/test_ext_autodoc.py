@@ -1271,7 +1271,34 @@ def test_automethod_for_decorated(app):
         '   :module: target.decorator',
         '',
     ]
+import sys
+import os
 
+def test_automethod_for_decorated_init(app):
+    # Add the directory containing 'target' to the Python path
+    target_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), 'roots', 'test-ext-autodoc'))
+    sys.path.insert(0, target_dir)
+    
+    print("Python path:", sys.path)
+    print("Current working directory:", os.getcwd())
+    
+    try:
+        import target.decorator
+        print("Successfully imported target.decorator")
+    except ImportError as e:
+        print("Failed to import target.decorator:", str(e))
+    
+    # Document the class
+    class_doc = do_autodoc(app, 'class', 'target.decorator.DecoratedInit')
+    print("Class documentation:")
+    print(class_doc)
+    
+    # Document the __init__ method specifically
+    init_doc = do_autodoc(app, 'method', 'target.decorator.DecoratedInit.__init__')
+    print("__init__ method documentation:")
+    print(init_doc)
+    assert '.. py:method:: DecoratedInit.__init__()' in init_doc
+    assert 'Decorated init method' in '\n'.join(init_doc)
 
 @pytest.mark.sphinx('html', testroot='ext-autodoc')
 def test_abstractmethods(app):

@@ -29,3 +29,9 @@ class Bar:
     @deco1
     def meth(self, name=None, age=None):
         pass
+
+class DecoratedInit:
+    @deco1
+    def __init__(self):
+        """Decorated init method"""
+        pass
