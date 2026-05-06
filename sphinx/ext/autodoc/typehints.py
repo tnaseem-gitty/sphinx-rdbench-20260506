@@ -66,6 +66,15 @@ def merge_typehints(app: Sphinx, domain: str, objtype: str, contentnode: Element
             else:
                 augment_descriptions_with_types(field_list, annotations[fullname])
 
+    # Handle property type annotations
+    if objtype == 'property':
+        return_annotation = annotations.get(fullname, {}).get('return')
+        if return_annotation:
+            field_list = contentnode.traverse(nodes.field_list)[0]
+            new_field = nodes.field()
+            new_field += nodes.field_name('', 'Type')
+            new_field += nodes.field_body('', nodes.paragraph('', return_annotation))
+            field_list += new_field
 
 def insert_field_list(node: Element) -> nodes.field_list:
     field_list = nodes.field_list()
