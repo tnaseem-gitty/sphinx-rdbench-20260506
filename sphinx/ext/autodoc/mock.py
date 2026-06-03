@@ -70,11 +70,14 @@ class _MockObject:
 
 def _make_subclass(name: str, module: str, superclass: Any = _MockObject,
                    attributes: Any = None) -> Any:
-    attrs = {'__module__': module, '__display_name__': module + '.' + name}
+    if isinstance(name, str):
+        display_name = module + '.' + name
+    else:
+        display_name = module + '.' + str(name)
+    attrs = {'__module__': module, '__display_name__': display_name}
     attrs.update(attributes or {})
 
     return type(name, (superclass,), attrs)
-
 
 class _MockModule(ModuleType):
     """Used by autodoc_mock_imports."""
